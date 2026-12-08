@@ -14,6 +14,66 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("reduceTransparency", false)
         set(v) { sp.edit().putBoolean("reduceTransparency", v).apply() }
 
+    var glassStyle: Int
+        get() = sp.getInt("glassStyle", 0).coerceIn(0, 2)
+        set(v) { sp.edit().putInt("glassStyle", v.coerceIn(0, 2)).apply() }
+
+    var dockScale: Int
+        get() = sp.getInt("dockScale", 1).coerceIn(0, 2)
+        set(v) { sp.edit().putInt("dockScale", v.coerceIn(0, 2)).apply() }
+
+    var showAppNames: Boolean
+        get() = sp.getBoolean("showAppNames", true)
+        set(v) { sp.edit().putBoolean("showAppNames", v).apply() }
+
+    var heroMode: String
+        get() = sp.getString("heroMode", "posters") ?: "posters"
+        set(v) { sp.edit().putString("heroMode", v).apply() }
+
+    var largeClock: Boolean
+        get() = sp.getBoolean("largeClock", false)
+        set(v) { sp.edit().putBoolean("largeClock", v).apply() }
+
+    var ambientTimeoutMinutes: Int
+        get() = sp.getInt("ambientTimeoutMinutes", 5).coerceIn(0, 60)
+        set(v) { sp.edit().putInt("ambientTimeoutMinutes", v.coerceIn(0, 60)).apply() }
+
+    var nightDimmer: Int
+        get() = sp.getInt("nightDimmer", 0).coerceIn(0, 3)
+        set(v) { sp.edit().putInt("nightDimmer", v.coerceIn(0, 3)).apply() }
+
+    var weatherCity: String
+        get() = sp.getString("weatherCity", "") ?: ""
+        set(v) { sp.edit().putString("weatherCity", v).apply() }
+
+    var weatherLatitude: Double
+        get() = java.lang.Double.longBitsToDouble(sp.getLong("weatherLatitude", java.lang.Double.doubleToRawLongBits(Double.NaN)))
+        set(v) { sp.edit().putLong("weatherLatitude", java.lang.Double.doubleToRawLongBits(v)).apply() }
+
+    var weatherLongitude: Double
+        get() = java.lang.Double.longBitsToDouble(sp.getLong("weatherLongitude", java.lang.Double.doubleToRawLongBits(Double.NaN)))
+        set(v) { sp.edit().putLong("weatherLongitude", java.lang.Double.doubleToRawLongBits(v)).apply() }
+
+    var weatherCacheAt: Long
+        get() = sp.getLong("weatherCacheAt", 0L)
+        set(v) { sp.edit().putLong("weatherCacheAt", v).apply() }
+
+    var weatherTemperature: Int
+        get() = sp.getInt("weatherTemperature", Int.MIN_VALUE)
+        set(v) { sp.edit().putInt("weatherTemperature", v).apply() }
+
+    var weatherIcon: String
+        get() = sp.getString("weatherIcon", "") ?: ""
+        set(v) { sp.edit().putString("weatherIcon", v).apply() }
+
+    var weatherDescription: String
+        get() = sp.getString("weatherDescription", "") ?: ""
+        set(v) { sp.edit().putString("weatherDescription", v).apply() }
+
+    var weatherLocationAttempted: Boolean
+        get() = sp.getBoolean("weatherLocationAttempted", false)
+        set(v) { sp.edit().putBoolean("weatherLocationAttempted", v).apply() }
+
     /**
      * Fallback background, shown when the Top Shelf has no title art: a built-in scene (scene:..., default),
      * the user's own photos in Pictures/Glass (hero:photos) or one image (file:...).
@@ -24,7 +84,8 @@ class Prefs(ctx: Context) {
 
     /** Top Shelf source: one of [HeroRepo.SOURCES], [HeroRepo.SRC_TMDB] by default. */
     var topShelf: String
-        get() = sp.getString("topShelf", HeroRepo.SRC_TMDB) ?: HeroRepo.SRC_TMDB
+        get() = sp.getString("topShelf", if (BuildConfig.TMDB_API_KEY.isNotEmpty()) HeroRepo.SRC_TMDB else HeroRepo.SRC_APPLE)
+            ?: if (BuildConfig.TMDB_API_KEY.isNotEmpty()) HeroRepo.SRC_TMDB else HeroRepo.SRC_APPLE
         set(v) { sp.edit().putString("topShelf", v).apply() }
 
     /** TMDB key entered in Settings; the build's own key (BuildConfig.TMDB_API_KEY) is used when this is empty. */
@@ -69,11 +130,15 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("setupDone", false)
         set(v) { sp.edit().putBoolean("setupDone", v).apply() }
 
+    var updatePostponedAt: Long
+        get() = sp.getLong("updatePostponedAt", 0L)
+        set(v) { sp.edit().putLong("updatePostponedAt", v).apply() }
+
     var askedStorage: Boolean
         get() = sp.getBoolean("askedStorage", false)
         set(v) { sp.edit().putBoolean("askedStorage", v).apply() }
 
-    /** Build.FINGERPRINT of a Fire OS build that kept GlassOS out of its own ADB; setup then leads with a computer. */
+    /** Build.FINGERPRINT of a Fire OS build that kept Vitro TV out of its own ADB; setup then leads with a computer. */
     var adbBlockedBuild: String
         get() = sp.getString("adbBlockedBuild", "") ?: ""
         set(v) { sp.edit().putString("adbBlockedBuild", v).apply() }

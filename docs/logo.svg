@@ -1,4 +1,4 @@
-<!-- The GlassOS logo, drawn on the 96 px grid of the launcher icon (mipmap-xhdpi/ic_launcher.png).
+<!-- The Vitro TV logo, drawn on the 96 px grid of the launcher icon (mipmap-xhdpi/ic_launcher.png).
      The source of app/src/main/res/drawable-nodpi/logo.png, the welcome logo, rendered at 480 px
      with any SVG renderer (a browser will do). -->
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 96 96">

@@ -15,10 +15,10 @@ class Wallpaper(val sharp: Bitmap, val blurred: Bitmap)
 object WallpaperStore {
     private const val GEN = 9
     val scenes = listOf(
-        "scene:desert" to "Night desert",
-        "scene:ocean" to "Dusk ocean",
+        "scene:desert" to "Desierto nocturno",
+        "scene:ocean" to "Océano al anochecer",
         "scene:aurora" to "Aurora",
-        "scene:dark" to "Dark"
+        "scene:dark" to "Oscuro"
     )
 
     fun userDir(): File = File(Environment.getExternalStorageDirectory(), "Pictures/Glass")
@@ -31,7 +31,7 @@ object WallpaperStore {
     }
 
     val heroModes = listOf(
-        HeroRepo.PHOTOS to "My photos"
+        HeroRepo.PHOTOS to "Fotos locales"
     )
 
     fun label(id: String): String =

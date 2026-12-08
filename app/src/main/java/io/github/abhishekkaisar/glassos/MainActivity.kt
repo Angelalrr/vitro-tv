@@ -67,6 +67,7 @@ class MainActivity : Activity(), HomeHost {
         // Icons added to or changed in Pictures/Glass/icons show when Glass is back in front.
         home.reloadAppsIfArtChanged { HomeOverlay.appsChanged() }
         HomeWatcher.sync(this)
+        home.checkForAutomaticUpdate()
         takeOverFromOverlay()
     }
 
@@ -134,7 +135,7 @@ class MainActivity : Activity(), HomeHost {
 
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
-        // Debug builds: `am start -n io.github.abhishekkaisar.glassos/.MainActivity --ei slide N` fades to slide N (for captures).
+        // Debug builds: `am start -n <application-id>/.MainActivity --ei slide N` fades to slide N (for captures).
         val debug = applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
         if (debug && intent?.hasExtra("slide") == true) {
             home.hero.jumpTo(intent.getIntExtra("slide", 0)); return

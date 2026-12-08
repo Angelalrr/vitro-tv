@@ -4,5 +4,5 @@ pluginManagement {
 dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
-rootProject.name = "GlassOS"
+rootProject.name = "Vitro TV"
 include(":app")

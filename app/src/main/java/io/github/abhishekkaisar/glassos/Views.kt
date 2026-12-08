@@ -366,6 +366,8 @@ class UserPill(ctx: Context) : View(ctx) {
         }
     var time = ""
         set(v) { if (v != field) { field = v; requestLayout(); invalidate() } }
+    var weather = ""
+        set(v) { if (v != field) { field = v; requestLayout(); invalidate() } }
     /** A VPN is connected: a small shield before the time, like the VPN badge in a phone's status bar. */
     var vpn = false
         set(v) { if (v != field) { field = v; requestLayout(); invalidate() } }
@@ -385,6 +387,9 @@ class UserPill(ctx: Context) : View(ctx) {
     private val bmpPaint = Paint(Paint.FILTER_BITMAP_FLAG)
     private val timeText = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = Fonts.medium; textSize = ctx.dp(13f); color = Color.WHITE
+    }
+    private val weatherText = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = Fonts.regular; textSize = ctx.dp(11f); color = 0xE6FFFFFF.toInt()
     }
     private val initialText = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = Fonts.medium; textSize = ctx.dp(12f); color = Color.WHITE; textAlign = Paint.Align.CENTER
@@ -412,7 +417,9 @@ class UserPill(ctx: Context) : View(ctx) {
     private val shieldSpace get() = if (vpn) shieldW + shieldGap else 0f
 
     override fun onMeasure(w: Int, hs: Int) {
-        val width = padL + shieldSpace + timeText.measureText(time) + gapT + av + inset
+        val weatherGap = if (weather.isNotEmpty()) gapT else 0f
+        val width = padL + shieldSpace + timeText.measureText(time) + weatherGap +
+            weatherText.measureText(weather) + gapT + av + inset
         setMeasuredDimension(Math.ceil(width.toDouble()).toInt(), h)
     }
 
@@ -486,6 +493,10 @@ class UserPill(ctx: Context) : View(ctx) {
             c.drawPath(shield, shieldPaint)
         }
         c.drawText(time, padL + shieldSpace, cy - (timeText.ascent() + timeText.descent()) / 2, timeText)
+        if (weather.isNotEmpty()) {
+            val x = padL + shieldSpace + timeText.measureText(time) + gapT
+            c.drawText(weather, x, cy - (weatherText.ascent() + weatherText.descent()) / 2, weatherText)
+        }
 
         val cx = width - inset - av / 2
         val bmp = avatar

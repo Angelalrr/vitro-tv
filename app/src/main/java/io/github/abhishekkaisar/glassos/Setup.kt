@@ -200,7 +200,7 @@ class SetupView(private val home: HomeScreen) : FrameLayout(home.ctx) {
         return b
     }
 
-    private fun continueLabel() = if (single) "Done" else "Continue"
+    private fun continueLabel() = if (single) "Listo" else "Continuar"
 
     private fun text(t: String, size: Float = 16f, color: Int = 0xE6FFFFFF.toInt()) = TextView(context).apply {
         text = t; textSize = size; typeface = Fonts.regular; setTextColor(color); setLineSpacing(0f, 1.2f)
@@ -209,19 +209,19 @@ class SetupView(private val home: HomeScreen) : FrameLayout(home.ctx) {
     // ---------- Steps ----------
 
     private fun welcome() {
-        title.text = "Welcome to GlassOS"
-        subtitle.text = "A calm, glassy home screen for your TV, inspired by tvOS.\nA few quick steps and you are ready."
+        title.text = "Te damos la bienvenida a Vitro TV"
+        subtitle.text = "Una pantalla de inicio sencilla y elegante para tu televisor.\nCompleta estos pasos para empezar."
         // The launcher icon drawn large (docs/logo.svg): the 96 px icon itself is soft at this size.
         val logo = ImageView(context).apply { setImageResource(R.drawable.logo); scaleType = ImageView.ScaleType.FIT_CENTER }
         body.addView(logo, LayoutParams(dpi(120f), dpi(120f), Gravity.CENTER))
-        navButton("Get Started", primary = true) { next() }.requestFocus()
+        navButton("Comenzar", primary = true) { next() }.requestFocus()
     }
 
     private fun nameStep() {
-        title.text = "What is your name?"
-        subtitle.text = "Shown on your profile in Control Center."
+        title.text = "¿Cómo te llamas?"
+        subtitle.text = "Este nombre aparecerá en tu perfil del Centro de Control."
         val box = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; clipChildren = false; clipToPadding = false }
-        val field = Field(context, "Your name")
+        val field = Field(context, "Tu nombre")
         field.value = name
         box.addView(field, LinearLayout.LayoutParams(dpi(420f), dpi(46f)))
         val kb = Keyboard(context, digits = false) { k ->
@@ -230,17 +230,17 @@ class SetupView(private val home: HomeScreen) : FrameLayout(home.ctx) {
         }
         box.addView(kb, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dpi(12f) })
         body.addView(box, LayoutParams(-1, -2, Gravity.CENTER))
-        if (!single) navButton("Back") { back() }
+        if (!single) navButton("Atrás") { back() }
         val go = navButton(continueLabel(), primary = true) { next() }
         kb.firstKey()?.requestFocus()
         kb.downTo(go)
     }
 
     private fun keyStep() {
-        title.text = "TMDB API key"
-        subtitle.text = "Your TMDB API key (v3) or read access token. Leave it empty for the built-in key."
+        title.text = "Clave de acceso de TMDB"
+        subtitle.text = "Introduce tu clave de API v3 o token de lectura. Déjalo vacío para usar la clave incluida."
         val box = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; clipChildren = false; clipToPadding = false }
-        val field = Field(context, "API key")
+        val field = Field(context, "Clave de API")
         field.value = keyText
         field.small = true
         box.addView(field, LinearLayout.LayoutParams(dpi(520f), dpi(46f)))
@@ -250,8 +250,8 @@ class SetupView(private val home: HomeScreen) : FrameLayout(home.ctx) {
         }
         box.addView(kb, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dpi(12f) })
         body.addView(box, LayoutParams(-1, -2, Gravity.CENTER))
-        navButton("Cancel") { back() }
-        val go = navButton("Save", primary = true) { next() }
+        navButton("Cancelar") { back() }
+        val go = navButton("Guardar", primary = true) { next() }
         kb.firstKey()?.requestFocus()
         kb.downTo(go)
     }
@@ -264,8 +264,8 @@ class SetupView(private val home: HomeScreen) : FrameLayout(home.ctx) {
     }
 
     private fun photoStep() {
-        title.text = "Profile photo"
-        subtitle.text = "Pick a photo from the Pictures folder, or keep the glass avatar."
+        title.text = "Foto de perfil"
+        subtitle.text = "Elige una imagen de la carpeta Pictures o conserva el avatar de Vitro TV."
         val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; clipChildren = false; clipToPadding = false }
         val scroll = HorizontalScrollView(context).apply {
             isHorizontalScrollBarEnabled = false; overScrollMode = View.OVER_SCROLL_NEVER; clipChildren = false; clipToPadding = false
@@ -288,23 +288,23 @@ class SetupView(private val home: HomeScreen) : FrameLayout(home.ctx) {
             if (f == null) { photo = null; photoCleared = true } else { photo = f; photoCleared = false }
             preview.bitmap = bmp
         }
-        val def = ThumbView(context, size, size, "default", "Glass avatar").apply { id = View.generateViewId(); bitmap = Profile.silhouette(size) }
+        val def = ThumbView(context, size, size, "default", "Avatar de Vitro TV").apply { id = View.generateViewId(); bitmap = Profile.silhouette(size) }
         def.onClick = { choose(def, null, null) }
         def.chosen = photo == null && current == null
         row.addView(def); thumbs.add(def)
         if (current != null && photo == null) {
             val bmp = android.graphics.BitmapFactory.decodeFile(current.path)
             preview.bitmap = bmp
-            val cur = ThumbView(context, size, size, "current", "Current").apply { id = View.generateViewId(); bitmap = bmp; chosen = true }
+            val cur = ThumbView(context, size, size, "current", "Actual").apply { id = View.generateViewId(); bitmap = bmp; chosen = true }
             cur.onClick = { thumbs.forEach { it.chosen = it === cur }; photo = null; photoCleared = false; preview.bitmap = bmp }
             row.addView(cur, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dpi(16f) }); thumbs.add(cur)
         }
         if (!Grants.storage(context)) {
-            note.text = "GlassOS needs storage access to see your photos. Allow it when asked, or in the permissions step."
+            note.text = "Vitro TV necesita permiso de almacenamiento para ver tus fotos. Concédelo cuando se solicite o en Permisos."
             askStorage()
         } else {
             val files = pictures()
-            if (files.isEmpty()) note.text = "No photos found in Pictures. Copy one to the TV's Pictures folder to use it."
+            if (files.isEmpty()) note.text = "No hay fotos en Pictures. Copia una imagen a esa carpeta del televisor para usarla."
             Thread {
                 for (f in files) {
                     val b = WallpaperStore.decodeCrop(f, size, size) ?: continue
@@ -318,7 +318,7 @@ class SetupView(private val home: HomeScreen) : FrameLayout(home.ctx) {
                 }
             }.start()
         }
-        if (!single) navButton("Back") { back() }
+        if (!single) navButton("Atrás") { back() }
         navButton(continueLabel(), primary = true) { next() }
         (thumbs.firstOrNull { it.chosen } ?: def).requestFocus()
     }
@@ -346,8 +346,8 @@ class SetupView(private val home: HomeScreen) : FrameLayout(home.ctx) {
     fun onStoragePermission() { if (isOpen && step == Step.PHOTO && Grants.storage(context)) show(Step.PHOTO) }
 
     private fun countryStep() {
-        title.text = "Where are you?"
-        subtitle.text = "Used to show what is streaming in your country on the Top Shelf."
+        title.text = "¿En qué país estás?"
+        subtitle.text = "Se usa para mostrar contenido disponible en tu país."
         val scroll = ScrollView(context).apply { isVerticalScrollBarEnabled = false; overScrollMode = View.OVER_SCROLL_NEVER; clipChildren = true }
         val list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         list.setPadding(dpi(6f), dpi(4f), dpi(6f), dpi(4f))
@@ -369,7 +369,7 @@ class SetupView(private val home: HomeScreen) : FrameLayout(home.ctx) {
             list.addView(r, LinearLayout.LayoutParams(-1, dpi(46f)).apply { bottomMargin = dpi(4f) })
             rows.add(code to r)
         }
-        if (!single) navButton("Back") { back() }
+        if (!single) navButton("Atrás") { back() }
         navButton(continueLabel(), primary = true) { next() }
         val target = rows.firstOrNull { it.first == country }?.second ?: rows.firstOrNull()?.second
         target?.requestFocus()
@@ -378,45 +378,45 @@ class SetupView(private val home: HomeScreen) : FrameLayout(home.ctx) {
     private fun suggestedCountry(): String = Prefs.tvCountry()
 
     private fun appsStep() {
-        title.text = "Your top row"
-        subtitle.text = "Choose up to ${HomeScreen.COLS} apps for the shelf. You can change them later."
+        title.text = "Elige tus aplicaciones"
+        subtitle.text = "Selecciona hasta ${HomeScreen.COLS} aplicaciones para el dock. Puedes cambiarlas después."
         val apps = (allApps() ?: return appsLoading()).filter { it.pkg !in hidden }
         if (picked.isEmpty()) picked.addAll(AppRepo.defaultDock(apps))
         picked.retainAll(apps.map { it.pkg }.toSet())
-        fun refreshCount() { subtitle.text = "Choose up to ${HomeScreen.COLS} apps for the shelf (${picked.size} chosen). You can change them later." }
+        fun refreshCount() { subtitle.text = "Selecciona hasta ${HomeScreen.COLS} aplicaciones para el dock (${picked.size} elegidas). Puedes cambiarlas después." }
         refreshCount()
         val tiles = appGrid(apps, { it in picked }) { a, t ->
             if (a.pkg in picked) { picked.remove(a.pkg); t.chosen = false }
-            else if (picked.size >= HomeScreen.COLS) Toast.makeText(context, "The top row holds ${HomeScreen.COLS} apps. Remove one first.", Toast.LENGTH_SHORT).show()
+            else if (picked.size >= HomeScreen.COLS) Toast.makeText(context, "El dock admite ${HomeScreen.COLS} aplicaciones. Quita una antes.", Toast.LENGTH_SHORT).show()
             else { picked.add(a.pkg); t.chosen = true }
             refreshCount()
         }
-        if (!single) navButton("Back") { back() }
+        if (!single) navButton("Atrás") { back() }
         navButton(continueLabel(), primary = true) { next() }
         tiles.firstOrNull()?.requestFocus()
     }
 
     /** Settings > Hidden apps: ticked apps stay off the drawer, the top row and the top row picker. */
     private fun hiddenStep() {
-        title.text = "Hidden apps"
+        title.text = "Aplicaciones ocultas"
         val apps = allApps() ?: return appsLoading()
         fun refreshCount() {
-            subtitle.text = if (hidden.isEmpty()) "Choose apps to hide from Home. They still open from the Top Shelf."
-                else "${hidden.size} hidden. Choose an app again to show it on Home."
+            subtitle.text = if (hidden.isEmpty()) "Elige qué aplicaciones ocultar. Seguirán disponibles desde el contenido destacado."
+                else "${hidden.size} ocultas. Vuelve a elegir una para mostrarla en Inicio."
         }
         refreshCount()
         // Hidden apps first, so the ones to bring back are at hand.
         val sorted = apps.filter { it.pkg in hidden } + apps.filter { it.pkg !in hidden }
         val tiles = appGrid(sorted, { it in hidden }) { a, t ->
             if (a.pkg !in hidden && apps.count { it.pkg !in hidden } <= 1) {
-                Toast.makeText(context, "Keep at least one app on Home", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "Debe quedar al menos una aplicación en Inicio.", Toast.LENGTH_SHORT).show()
                 return@appGrid
             }
             if (!hidden.remove(a.pkg)) hidden.add(a.pkg)
             t.chosen = a.pkg in hidden
             refreshCount()
         }
-        navButton("Done", primary = true) { next() }
+        navButton("Listo", primary = true) { next() }
         tiles.firstOrNull()?.requestFocus()
     }
 
@@ -439,8 +439,8 @@ class SetupView(private val home: HomeScreen) : FrameLayout(home.ctx) {
 
     /** A step whose apps are not loaded yet: it says so, and comes back by itself once they are. */
     private fun appsLoading() {
-        subtitle.text = "Loading your apps…"
-        navButton(if (single) "Close" else "Back") { back() }.requestFocus()
+        subtitle.text = "Cargando tus aplicaciones…"
+        navButton(if (single) "Cerrar" else "Atrás") { back() }.requestFocus()
     }
 
     /** A scrolling grid of app thumbnails, five a row; [chosen] marks a tile, [click] runs on OK. */
@@ -492,11 +492,11 @@ class SetupView(private val home: HomeScreen) : FrameLayout(home.ctx) {
     private var attempt = 0
 
     private fun permissionsStep() {
-        title.text = "Permissions"
-        subtitle.text = "GlassOS gives itself a few permissions once, over the TV's own ADB."
+        title.text = "Permisos"
+        subtitle.text = "Vitro TV puede configurar algunos permisos mediante la conexión del propio televisor."
         val box = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; clipChildren = false; clipToPadding = false }
         // The how-to, replaced by progress and results once Set Up is chosen.
-        val status = text(howTo() + " Everything works without these, with less.",
+        val status = text(howTo() + " La aplicación también funciona sin ellos, pero con menos funciones.",
             14f, 0xD9FFFFFF.toInt()).apply { gravity = Gravity.CENTER_HORIZONTAL }
         box.addView(status, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dpi(10f) })
         grantRows = ArrayList()
@@ -509,10 +509,10 @@ class SetupView(private val home: HomeScreen) : FrameLayout(home.ctx) {
         }
         body.addView(box, LayoutParams(-1, -2, Gravity.CENTER_VERTICAL))
         refreshGrants()
-        if (!single) navButton("Back") { back() }
-        val setUp = navButton("Set Up", primary = true) { runGrants(status) }
-        navButton(if (single) "Close" else "Skip") { next() }
-        if (Grants.allGranted(context)) status.text = "All set: every permission is granted."
+        if (!single) navButton("Atrás") { back() }
+        val setUp = navButton("Configurar", primary = true) { runGrants(status) }
+        navButton(if (single) "Cerrar" else "Omitir") { next() }
+        if (Grants.allGranted(context)) status.text = "Todo listo: se concedieron todos los permisos."
         setUp.requestFocus()
     }
 
@@ -526,12 +526,12 @@ class SetupView(private val home: HomeScreen) : FrameLayout(home.ctx) {
 
     private fun runGrants(status: TextView) {
         if (granting && !waitingForPrompt) return
-        if (Grants.allGranted(context)) { status.text = "All set: every permission is granted."; return }
+        if (Grants.allGranted(context)) { status.text = "Todo listo: se concedieron todos los permisos."; return }
         granting = true
         waitingForPrompt = false
         val id = ++attempt
         val rooted = RootShell.available()
-        status.text = if (rooted) "Allow GlassOS when your root manager asks…" else "Connecting to the TV's ADB…"
+        status.text = if (rooted) "Permite Vitro TV cuando lo solicite el gestor root…" else "Conectando con el televisor…"
         Thread {
             var msg: String
             try {
@@ -539,16 +539,16 @@ class SetupView(private val home: HomeScreen) : FrameLayout(home.ctx) {
                 val root = if (rooted) try { RootShell.open() } catch (e: Throwable) { WLog.i("root: $e"); null } else null
                 if (root != null) root.use { sh ->
                     if (id != attempt) return@Thread
-                    ui.post { if (id == attempt) status.text = "Granting with root…" }
+                    ui.post { if (id == attempt) status.text = "Concediendo permisos con root…" }
                     msg = grantResult(Grants.run(context) { sh.shell(it) }, adb = false)
                 } else {
-                    if (rooted) ui.post { if (id == attempt) status.text = "Root was not allowed. Connecting to the TV's ADB…" }
+                    if (rooted) ui.post { if (id == attempt) status.text = "No se permitió el acceso root. Conectando con el televisor…" }
                     AdbClient.connect(context, onPrompt = {
-                        ui.post { if (id == attempt) { waitingForPrompt = true; status.text = "Choose Allow on the TV's prompt (tick Always allow)." } }
+                        ui.post { if (id == attempt) { waitingForPrompt = true; status.text = "Elige «Permitir» en el aviso y marca «Permitir siempre»." } }
                     }).use { adb ->
                         prefs.adbBlockedBuild = ""
                         if (id != attempt) return@Thread
-                        ui.post { if (id == attempt) { waitingForPrompt = false; status.text = "Connected. Granting…" } }
+                        ui.post { if (id == attempt) { waitingForPrompt = false; status.text = "Conectado. Concediendo permisos…" } }
                         msg = grantResult(Grants.run(context) { adb.shell(it) }, adb = true)
                     }
                 }
@@ -572,25 +572,25 @@ class SetupView(private val home: HomeScreen) : FrameLayout(home.ctx) {
     /** What a grant run did, in words. */
     private fun grantResult(r: Grants.Result, adb: Boolean): String {
         val missing = r.ok.filterValues { !it }.keys.map { it.title }
-        return if (missing.isEmpty()) "All set: every permission is granted." + if (adb) " You can turn ADB debugging off again." else ""
-        else "Could not grant: ${missing.joinToString(", ")}. ${r.log.lineSequence().firstOrNull() ?: ""}"
+        return if (missing.isEmpty()) "Todo listo: se concedieron todos los permisos." + if (adb) " Ya puedes desactivar la depuración ADB." else ""
+        else "No se pudieron conceder estos permisos: ${missing.joinToString(", ")}. ${r.log.lineSequence().firstOrNull() ?: ""}"
     }
 
     /**
      * How to turn on ADB for the one-tap grants, for this platform. A rooted TV needs no ADB: Set Up asks for root.
-     * A Fire TV whose ADB kept GlassOS out before (and has not been updated since) gets the computer steps first.
+     * A Fire TV whose ADB kept Vitro TV out before (and has not been updated since) gets the computer steps first.
      */
     private fun howTo(): String = when {
         RootShell.available() ->
-            "This TV is rooted: choose Set Up, then allow GlassOS when your root manager asks. No ADB debugging needed."
+            "Este televisor tiene acceso root: elige «Configurar» y permite Vitro TV cuando lo solicite el gestor root. No hace falta activar la depuración."
         fireTv && prefs.adbBlockedBuild == Build.FINGERPRINT ->
-            "This Fire TV kept GlassOS out of its ADB last time. ${computerGrants()} Or choose Set Up to try again."
+            "La última vez, este Fire TV bloqueó la conexión de Vitro TV. ${computerGrants()} También puedes elegir «Configurar» para intentarlo de nuevo."
         fireTv ->
-            "Turn on ADB debugging in Settings > My Fire TV > Developer options, choose Set Up, then choose Allow " +
-                "when the TV asks \"Allow USB debugging?\" (tick Always allow)."
+            "Activa la depuración ADB en Ajustes > Mi Fire TV > Opciones para desarrolladores. Elige «Configurar» y luego «Permitir» " +
+                "cuando el televisor pregunte «¿Permitir depuración USB?» (marca «Permitir siempre»)."
         else ->
-            "Turn on USB debugging (or Network debugging) in Settings > Device Preferences > Developer options, choose Set Up, " +
-                "then choose Allow when the TV asks \"Allow USB debugging?\" (tick Always allow)."
+            "Activa la depuración USB (o de red) en Ajustes > Preferencias del dispositivo > Opciones para desarrolladores. Elige «Configurar» " +
+                "y luego «Permitir» cuando el televisor pregunte «¿Permitir depuración USB?» (marca «Permitir siempre»)."
     }
 
     /**
@@ -602,32 +602,28 @@ class SetupView(private val home: HomeScreen) : FrameLayout(home.ctx) {
         fireTv && e !is java.net.ConnectException && e !is java.net.SocketTimeoutException
 
     /** The way round a Fire TV that blocks its ADB. Fire OS 5 and 6 need their own notification access command. */
-    private fun computerGrants() = "Run the grants from a computer instead (README: Manual grants" +
-        (if (Build.VERSION.SDK_INT < 26) ", with the Fire OS 5 and 6 notification command)." else ").")
+    private fun computerGrants() = "Ejecuta los comandos de permisos desde un ordenador" +
+        (if (Build.VERSION.SDK_INT < 26) ", incluido el comando de notificaciones para Fire OS 5 y 6." else ".")
 
     /** A clear message for a failed connection to the TV's own ADB. */
     private fun adbError(e: Throwable): String = when (e) {
         is java.net.ConnectException -> if (fireTv)
-            "Could not reach ADB. Turn on ADB debugging in Developer options, then try again. No Developer options? " +
-                "Open Settings > My Fire TV > About and press OK on your device name 7 times."
+            "No se pudo conectar. Activa la depuración ADB en Opciones para desarrolladores e inténtalo de nuevo. ¿No aparece esa opción? " +
+                "Abre Ajustes > Mi Fire TV > Información y pulsa 7 veces OK sobre el nombre del dispositivo."
         else
-            "The TV refused the connection on 127.0.0.1:5555. Turn on USB or Network debugging in Device Preferences > " +
-                "Developer options (no Developer options? press OK on Build in Device Preferences > About 7 times). " +
-                "On Android 11 and later, Wireless debugging alone does not open this port: run the adb commands from a computer instead (see the README)."
-        is java.net.SocketTimeoutException -> "No answer from the TV's prompt. Try again and choose Allow."
+            "El televisor rechazó la conexión. Activa la depuración USB o de red en Preferencias del dispositivo > " +
+                "Opciones para desarrolladores (si no aparecen, pulsa 7 veces OK en Número de compilación, dentro de Información). " +
+                "En Android 11 o posterior, la depuración inalámbrica usa otro puerto: ejecuta los comandos desde un ordenador."
+        is java.net.SocketTimeoutException -> "El televisor no respondió al aviso. Inténtalo de nuevo y elige «Permitir»."
         is AdbClient.Closed -> if (fireTv)
-            "This Fire TV closed its ADB to GlassOS (${e.stage}). Recent Fire OS updates block apps from using the " +
-                "TV's own ADB. ${computerGrants()}"
+            "Este Fire TV cerró la conexión de Vitro TV (${e.stage}). Algunas versiones recientes bloquean el uso de esta conexión. ${computerGrants()}"
         else
-            "The TV closed the ADB connection (${e.stage}). Turn debugging off and on and try again, or run the grants " +
-                "from a computer (README: Manual grants)."
+            "El televisor cerró la conexión (${e.stage}). Desactiva y vuelve a activar la depuración, o ejecuta los comandos desde un ordenador."
         // On Fire TV the same block, refused another way; the class name tells reports which way this build refuses.
         else -> if (fireTv)
-            "This Fire TV refused GlassOS on its ADB (${e.javaClass.simpleName}: ${e.message}). Recent Fire OS updates " +
-                "block apps from using the TV's own ADB. ${computerGrants()}"
+            "Este Fire TV rechazó la conexión (${e.javaClass.simpleName}: ${e.message}). Algunas versiones recientes bloquean su uso. ${computerGrants()}"
         else
-            "ADB refused the connection (${e.javaClass.simpleName}: ${e.message}). Turn debugging off and on and " +
-                "try again, or run the grants from a computer (README: Manual grants)."
+            "Se rechazó la conexión (${e.javaClass.simpleName}: ${e.message}). Desactiva y vuelve a activar la depuración, o ejecuta los comandos desde un ordenador."
     }
 
     // ---------- Home app (Android TV and Google TV) ----------
@@ -636,16 +632,16 @@ class SetupView(private val home: HomeScreen) : FrameLayout(home.ctx) {
     private var homeTries = 0
 
     private fun homeStep() {
-        title.text = "Make GlassOS your home screen"
+        title.text = "Usa Vitro TV como pantalla de inicio"
         val box = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; clipChildren = false; clipToPadding = false }
         val status = text("", 15f, 0xD9FFFFFF.toInt()).apply { gravity = Gravity.CENTER_HORIZONTAL }
         homeStatus = status
         homeTries = 0
         box.addView(status, LinearLayout.LayoutParams(-1, -2))
         body.addView(box, LayoutParams(-1, -2, Gravity.CENTER_VERTICAL))
-        if (!single) navButton("Back") { back() }
-        val make = navButton("Make Home", primary = true) { makeHome(status) }
-        navButton(if (single) "Close" else continueLabel()) { next() }
+        if (!single) navButton("Atrás") { back() }
+        val make = navButton("Elegir inicio", primary = true) { makeHome(status) }
+        navButton(if (single) "Cerrar" else continueLabel()) { next() }
         refreshHome()
         make.requestFocus()
     }
@@ -655,18 +651,18 @@ class SetupView(private val home: HomeScreen) : FrameLayout(home.ctx) {
     private fun refreshHome() {
         val status = homeStatus ?: return
         if (Platform.isDefaultHome(context)) {
-            subtitle.text = "Done: Home opens GlassOS."
-            status.text = "✓  GlassOS is the default home app. The Home button opens it straight away, with no watcher running."
+            subtitle.text = "Listo: el botón Inicio abre Vitro TV."
+            status.text = "✓  Vitro TV es la pantalla de inicio predeterminada."
             status.setTextColor(0xFF7CE38B.toInt())
         } else if (homeTries > 0) {
-            subtitle.text = "Home still opens the TV's own home screen."
-            status.text = "Choose Make Home again to try another way. If none works, this TV keeps its own home app, and " +
-                "GlassOS comes back after Home on its own (needs Usage access and Display over other apps)."
+            subtitle.text = "El botón Inicio todavía abre la pantalla del televisor."
+            status.text = "Elige «Elegir inicio» para probar otra opción. Si el televisor no lo permite, Vitro TV volverá a abrirse " +
+                "después de Inicio (necesita Acceso de uso y Mostrar sobre otras aplicaciones)."
             status.setTextColor(0xD9FFFFFF.toInt())
         } else {
-            subtitle.text = "So the Home button opens GlassOS straight away."
-            status.text = "Choose Make Home, then pick GlassOS (choose Always if asked). If your TV does not let you change " +
-                "its home app, GlassOS comes back after Home on its own (needs Usage access and Display over other apps)."
+            subtitle.text = "Así, el botón Inicio abrirá Vitro TV directamente."
+            status.text = "Elige «Elegir inicio» y selecciona Vitro TV (elige «Siempre» si se pregunta). Si el televisor no permite cambiar " +
+                "la pantalla de inicio, Vitro TV volverá a abrirse después de Inicio (necesita Acceso de uso y Mostrar sobre otras aplicaciones)."
             status.setTextColor(0xD9FFFFFF.toInt())
         }
     }
@@ -690,12 +686,12 @@ class SetupView(private val home: HomeScreen) : FrameLayout(home.ctx) {
             if (i != null) try {
                 if (act == null) i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
                 context.startActivity(i)
-                Toast.makeText(context, "Choose GlassOS as the home app", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, "Elige Vitro TV como pantalla de inicio.", Toast.LENGTH_LONG).show()
                 return
             } catch (e: Throwable) { }
             if (Platform.homeChooserAvailable(context)) try {
                 context.startActivity(Platform.homeChooserIntent().addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-                Toast.makeText(context, "Choose GlassOS, then Always", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, "Elige Vitro TV y después «Siempre».", Toast.LENGTH_LONG).show()
                 return
             } catch (e: Throwable) { }
         }
@@ -705,20 +701,20 @@ class SetupView(private val home: HomeScreen) : FrameLayout(home.ctx) {
     /** `cmd package set-home-activity` over the TV's own ADB, for builds whose settings will not change the home app. */
     private fun setHomeOverAdb(status: TextView) {
         if (Build.VERSION.SDK_INT < 24) {
-            status.text = "This Android version cannot change the home app this way. GlassOS comes back after Home on its own."
+            status.text = "Esta versión de Android no permite cambiar la pantalla de inicio de esta forma. Vitro TV volverá a abrirse después de Inicio."
             return
         }
         if (granting) return
         granting = true
         val id = ++attempt
-        status.text = "Setting the home app over the TV's ADB…"
+        status.text = "Configurando la pantalla de inicio…"
         Thread {
             val msg: String = try {
                 AdbClient.connect(context, onPrompt = {
-                    ui.post { if (id == attempt) status.text = "Choose Allow on the TV's prompt (tick Always allow)." }
+                    ui.post { if (id == attempt) status.text = "Elige «Permitir» en el aviso y marca «Permitir siempre»." }
                 }).use { adb -> Grants.setHome(context) { adb.shell(it) } }
                 if (Platform.isDefaultHome(context)) "" else
-                    "This TV keeps its own home app. GlassOS comes back after Home on its own instead (needs Usage access and Display over other apps)."
+                    "Este televisor conserva su pantalla de inicio. Vitro TV volverá a abrirse después de Inicio (necesita Acceso de uso y Mostrar sobre otras aplicaciones)."
             } catch (e: Throwable) { adbError(e) }
             ui.post {
                 granting = false
@@ -731,36 +727,36 @@ class SetupView(private val home: HomeScreen) : FrameLayout(home.ctx) {
     }
 
     private fun doneStep() {
-        title.text = "You are all set"
-        subtitle.text = "Press Menu any time for Control Center. Hold OK on an app to move it.\nAdd a profile photo in Control Center > GlassOS."
+        title.text = "Todo listo"
+        subtitle.text = "Pulsa Menú para abrir el Centro de Control. Mantén OK sobre una aplicación para moverla.\nAñade una foto de perfil desde Centro de Control > Vitro TV."
         val av = AvatarPreview(context, dpi(110f))
         val f = Profile.photoFile(context)
         if (f.exists()) av.bitmap = android.graphics.BitmapFactory.decodeFile(f.path)
         val box = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
         box.addView(av, LinearLayout.LayoutParams(dpi(110f), dpi(110f)))
         box.addView(TextView(context).apply {
-            text = prefs.name.ifEmpty { "Welcome" }; textSize = 24f; typeface = Fonts.medium; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            text = prefs.name.ifEmpty { "Te damos la bienvenida" }; textSize = 24f; typeface = Fonts.medium; setTextColor(Color.WHITE); gravity = Gravity.CENTER
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dpi(12f) })
         body.addView(box, LayoutParams(-1, -2, Gravity.CENTER))
-        navButton("Back") { back() }
-        navButton("Start", primary = true) { finish() }.requestFocus()
+        navButton("Atrás") { back() }
+        navButton("Empezar", primary = true) { finish() }.requestFocus()
     }
 
     private fun aboutStep() {
-        title.text = "About GlassOS"
-        subtitle.text = "Version ${BuildConfig.VERSION_NAME}. Free software under the GNU GPL v3. Inspired by tvOS."
+        title.text = "Acerca de Vitro TV"
+        subtitle.text = "Versión ${BuildConfig.VERSION_NAME}. Software libre bajo la licencia GNU GPL v3."
         val box = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
         box.addView(ImageView(context).apply { setImageResource(R.drawable.tmdb_logo); scaleType = ImageView.ScaleType.FIT_CENTER },
             LinearLayout.LayoutParams(dpi(150f), dpi(44f)))
-        box.addView(text("This product uses the TMDB API but is not endorsed or certified by TMDB.", 15f).apply { gravity = Gravity.CENTER },
+        box.addView(text("Este producto utiliza la API de TMDB, pero TMDB no lo avala ni certifica.", 15f).apply { gravity = Gravity.CENTER },
             LinearLayout.LayoutParams(-1, -2).apply { topMargin = dpi(12f) })
-        box.addView(text("Top Shelf: ${HeroRepo.sourceLabel(prefs.topShelf)}. Titles and images come from TMDB; streaming availability from TMDB's watch provider data (JustWatch).", 14f, 0xB3FFFFFF.toInt()).apply { gravity = Gravity.CENTER },
+        box.addView(text("Contenido destacado: ${HeroRepo.sourceLabel(prefs.topShelf)}. Las portadas y la disponibilidad de reproducción se obtienen de sus respectivas fuentes.", 14f, 0xB3FFFFFF.toInt()).apply { gravity = Gravity.CENTER },
             LinearLayout.LayoutParams(-1, -2).apply { topMargin = dpi(12f) })
-        box.addView(text("Not affiliated with or endorsed by Google, Amazon or Apple. Android TV and Google TV are trademarks of Google LLC; " +
-            "Fire TV is a trademark of Amazon.com, Inc.", 13f, 0x99FFFFFF.toInt()).apply { gravity = Gravity.CENTER },
+        box.addView(text("Vitro TV no está afiliada ni cuenta con el respaldo de Google, Amazon o Apple. Android TV y Google TV son marcas de Google LLC; " +
+            "Fire TV es una marca de Amazon.com, Inc.", 13f, 0x99FFFFFF.toInt()).apply { gravity = Gravity.CENTER },
             LinearLayout.LayoutParams(-1, -2).apply { topMargin = dpi(12f) })
         body.addView(box, LayoutParams(-1, -2, Gravity.CENTER))
-        navButton("Close", primary = true) { close() }.requestFocus()
+        navButton("Cerrar", primary = true) { close() }.requestFocus()
     }
 
     // ---------- Small views ----------

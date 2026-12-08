@@ -133,7 +133,7 @@ Grants, for both platforms (they let GlassOS cover the stock home, show Now Play
 profile photo; everything works without them, with less):
 
 ```sh
-P=io.github.abhishekkaisar.glassos
+P=com.angelalrr.vitrotv
 adb shell appops set $P GET_USAGE_STATS allow
 adb shell appops set $P SYSTEM_ALERT_WINDOW allow
 adb shell dpm set-active-admin $P/.AdminReceiver
@@ -177,7 +177,7 @@ to the stock home after a restart unless they run the command again.
 Launch it:
 
 ```sh
-adb shell am start -n io.github.abhishekkaisar.glassos/.MainActivity
+adb shell am start -n com.angelalrr.vitrotv/.MainActivity
 ```
 
 GlassOS's own first-run setup then starts on the TV (name, favourite apps, permissions). Tell the person to go through
@@ -190,7 +190,7 @@ adb shell dumpsys window | grep mCurrentFocus
 ```
 
 (On Windows PowerShell use `adb shell dumpsys window | Select-String mCurrentFocus`.) The output should name
-`io.github.abhishekkaisar.glassos`. Then tell the person, in plain words, what happened: that it is installed and
+`com.angelalrr.vitrotv`. Then tell the person, in plain words, what happened: that it is installed and
 which signature check passed; which grants worked and which printed an error; whether Home opens GlassOS directly or
 GlassOS covers the stock home with a short delay; and that setup is on the TV now. If Home does not return to
 GlassOS, point them to Settings > Permissions in GlassOS. Do not claim more than you saw.
@@ -209,7 +209,7 @@ First, if the stock launcher was turned off earlier, turn it back on:
 - **Remove GlassOS**: in GlassOS, Settings > **Prepare to uninstall** (the person does this with the remote). Or by
   adb:
   ```sh
-  P=io.github.abhishekkaisar.glassos
+  P=com.angelalrr.vitrotv
   adb shell dpm remove-active-admin $P/.AdminReceiver
   adb uninstall $P
   ```

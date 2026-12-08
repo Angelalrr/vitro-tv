@@ -58,11 +58,11 @@ object HeroRepo {
     const val SRC_TMDB_WEEK = "tmdb_week"
     const val SRC_APPLE = "apple"
     const val SRC_SCENES = "scenes"
-    val SOURCES = listOf(SRC_TMDB to "TMDB", SRC_TMDB_DAY to "TMDB trending today", SRC_TMDB_WEEK to "TMDB trending this week",
-        SRC_APPLE to "Apple TV (unofficial)", SRC_SCENES to "Built-in scenes")
+    val SOURCES = listOf(SRC_TMDB to "Películas y series", SRC_TMDB_DAY to "Tendencias de hoy", SRC_TMDB_WEEK to "Tendencias de esta semana",
+        SRC_APPLE to "Portadas (sin clave)", SRC_SCENES to "Escenas integradas")
     fun sourceLabel(id: String) = SOURCES.firstOrNull { it.first == id }?.second ?: id
 
-    /** The Top Shelf starts in a new order each time GlassOS starts, and keeps it while it runs (both homes agree). */
+    /** The Top Shelf starts in a new order each time Vitro TV starts, and keeps it while it runs (both homes agree). */
     private val runSeed = java.util.Random().nextLong()
 
     private const val REFRESH_MS = 6 * 3600_000L
@@ -238,7 +238,7 @@ object HeroRepo {
                     }
                 }
                 val subtitle = o.optString("explainabilityLine").takeIf { it.isNotBlank() && it != "null" }
-                    ?: if (type == "Movie") "Movie" else "TV Show"
+                    ?: if (type == "Movie") "Película" else "Serie"
                 out.add(Item(o.getString("id"), o.optString("title"), subtitle, o.optString("url").substringBefore('?'), art, logo, APPLE_TV_PKGS[0]))
                 if (out.size >= MAX_TITLES) return out
             }

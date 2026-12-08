@@ -8,8 +8,8 @@ import android.os.Build
 import android.provider.Settings
 
 /**
- * Which TV GlassOS runs on, and what that changes: Fire TV (Amazon's home, which apps cannot replace, so the home
- * watcher brings GlassOS back) or Android TV / Google TV (where GlassOS can usually be the default home app, and
+ * Which TV Vitro TV runs on, and what that changes: Fire TV (Amazon's home, which apps cannot replace, so the home
+ * watcher brings Vitro TV back) or Android TV / Google TV (where Vitro TV can usually be the default home app, and
  * then needs no watcher at all).
  */
 object Platform {
@@ -55,7 +55,7 @@ object Platform {
     } catch (e: Throwable) { null }
 
     /**
-     * True when Home opens GlassOS itself: no watcher and no overlay are needed. Never on Fire TV, whose Home key
+     * True when Home opens Vitro TV itself: no watcher and no overlay are needed. Never on Fire TV, whose Home key
      * always opens Amazon's home whatever the package manager reports.
      */
     fun isDefaultHome(ctx: Context): Boolean = !isFireTv(ctx) && defaultHome(ctx) == ctx.packageName
@@ -64,7 +64,7 @@ object Platform {
     fun stockHome(ctx: Context): String? =
         if (isFireTv(ctx)) FIRE_HOME else ANDROID_TV_HOMES.firstOrNull { installed(ctx, it) }
 
-    /** Every home activity other than GlassOS (package/class), for the watcher on Android TV. */
+    /** Every home activity other than Vitro TV (package/class), for the watcher on Android TV. */
     fun otherHomeActivities(ctx: Context): Set<String> = try {
         ctx.packageManager.queryIntentActivities(homeIntent(), 0)
             .map { it.activityInfo }
@@ -105,7 +105,7 @@ object Platform {
     fun handler(ctx: Context, i: Intent): String =
         try { ctx.packageManager.resolveActivity(i, 0)?.activityInfo?.packageName } catch (e: Throwable) { null } ?: "android"
 
-    /** The first of [actions] that resolves to a page GlassOS may open (exported, no permission it lacks). */
+    /** The first of [actions] that resolves to a page Vitro TV may open (exported, no permission it lacks). */
     fun openable(ctx: Context, actions: List<String>): Intent? {
         for (a in actions) {
             val i = Intent(a)

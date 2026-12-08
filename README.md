@@ -89,7 +89,7 @@ GlassOS releases are betas, so GitHub's usual `releases/latest` link does not wo
 ```sh
 adb connect <tv-ip>:5555
 adb install GlassOS-v1.0.2-beta.apk
-adb shell am start -n io.github.abhishekkaisar.glassos/.MainActivity
+adb shell am start -n com.angelalrr.vitrotv/.MainActivity
 ```
 
 ## Set it up with an AI coding agent
@@ -176,7 +176,7 @@ GlassOS reads no notifications: notification access is only how Android lets an 
 If you prefer a computer, these are the same grants, for both platforms:
 
 ```sh
-P=io.github.abhishekkaisar.glassos
+P=com.angelalrr.vitrotv
 adb shell appops set $P GET_USAGE_STATS allow
 adb shell appops set $P SYSTEM_ALERT_WINDOW allow
 adb shell cmd notification allow_listener $P/$P.MediaListener
@@ -275,7 +275,7 @@ GlassOS changes nothing in the system itself, so removing it brings everything b
   1. GlassOS Settings > **Prepare to uninstall**. This removes GlassOS's device admin (Android blocks uninstalling
      an active device admin) and stops it covering the stock home.
   2. If you turned off the stock launcher with adb, turn it back on first: `adb shell pm enable <launcher package>`.
-  3. Settings > Apps > GlassOS > **Uninstall**, or `adb uninstall io.github.abhishekkaisar.glassos`. Android goes
+  3. Settings > Apps > GlassOS > **Uninstall**, or `adb uninstall com.angelalrr.vitrotv`. Android goes
      back to the stock home on its own.
 
 ### Fire TV
@@ -284,7 +284,7 @@ GlassOS changes nothing in the system itself, so removing it brings everything b
 - **Remove it**:
   1. GlassOS Settings > **Prepare to uninstall**.
   2. Fire TV Settings > Applications > Manage Installed Applications > GlassOS > **Uninstall**, or from a computer:
-     `adb uninstall io.github.abhishekkaisar.glassos`.
+     `adb uninstall com.angelalrr.vitrotv`.
 
 ## Companion apps
 

@@ -37,7 +37,7 @@ or set the `TMDB_API_KEY` environment variable. A key can also be typed in Glass
 1. In Android Studio's Device Manager, create a virtual device from the **Television** category (for example
    Television (1080p)) with an Android TV system image, API 28 or newer.
 2. Start it, then install: `adb install -r app/build/outputs/apk/debug/app-debug.apk`.
-3. Start GlassOS from the launcher, or `adb shell am start -n io.github.abhishekkaisar.glassos/.MainActivity`.
+3. Start GlassOS from the launcher, or `adb shell am start -n com.angelalrr.vitrotv/.MainActivity`.
 4. Drive it with the arrow keys, Enter (OK), Escape (Back) and the Home button. Use `adb shell input keyevent
    KEYCODE_MENU` for the Control Center.
 

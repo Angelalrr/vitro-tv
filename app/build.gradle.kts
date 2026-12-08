@@ -6,7 +6,7 @@ plugins {
 }
 
 // The TMDB API key (v3) comes from local.properties (tmdb.apiKey=...) or the TMDB_API_KEY environment variable.
-// It is never committed. Without one, Glass shows its built-in scenes (a key can also be entered in Settings).
+// It is never committed. Without one, Vitro TV shows its built-in scenes (a key can also be entered in Settings).
 val localProps = Properties().apply {
     val f = rootProject.file("local.properties")
     if (f.exists()) f.inputStream().use { load(it) }
@@ -30,11 +30,11 @@ android {
     buildToolsVersion = "34.0.0"
 
     defaultConfig {
-        applicationId = "io.github.abhishekkaisar.glassos"
+        applicationId = "com.angelalrr.vitrotv"
         minSdk = 22
         targetSdk = 28
-        versionCode = 3
-        versionName = "1.0.2-beta"
+        versionCode = 4
+        versionName = "1.1.0"
         buildConfigField("String", "TMDB_API_KEY", "\"${tmdbKey.replace("\"", "")}\"")
     }
 

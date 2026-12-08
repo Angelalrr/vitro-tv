@@ -39,6 +39,7 @@ class HeroView(ctx: Context, private val loader: (Slide) -> Loaded?) : View(ctx)
     /** Off: a slow zoom redraws the whole screen every frame for 10 of every 10.2 s, which this GPU cannot afford. */
     var kenBurns = false
     var onOpen: ((Slide) -> Unit)? = null
+    var onLongPress: ((Slide) -> Unit)? = null
     var onFocusDown: (() -> Unit)? = null
 
     private val cache = LinkedHashMap<String, Loaded>()
@@ -81,6 +82,7 @@ class HeroView(ctx: Context, private val loader: (Slide) -> Loaded?) : View(ctx)
     private val tmpRect = Rect()
     private var gradH = 0
     private val focus = FocusAnim(this, 1f) { invalidate() }
+    private var longPressFired = false
 
     init {
         isFocusable = true
@@ -400,11 +402,24 @@ class HeroView(ctx: Context, private val loader: (Slide) -> Loaded?) : View(ctx)
             KeyEvent.KEYCODE_DPAD_RIGHT -> { step(1); return true }
             KeyEvent.KEYCODE_DPAD_DOWN -> { onFocusDown?.invoke(); return true }
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
-                if (event.repeatCount == 0) cur?.slide?.let { onOpen?.invoke(it) }
+                if (event.repeatCount == 0) longPressFired = false
+                else if (!longPressFired && onLongPress != null && event.eventTime - event.downTime >= TileView.HOLD_MS) {
+                    longPressFired = true
+                    cur?.slide?.let { onLongPress?.invoke(it) }
+                }
                 return true
             }
         }
         return super.onKeyDown(keyCode, event)
+    }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER) {
+            if (!longPressFired && !event.isCanceled) cur?.slide?.let { onOpen?.invoke(it) }
+            longPressFired = false
+            return true
+        }
+        return super.onKeyUp(keyCode, event)
     }
 
     private var released = false

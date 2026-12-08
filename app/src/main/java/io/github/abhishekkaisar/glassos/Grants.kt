@@ -7,7 +7,7 @@ import android.os.Build
 import android.provider.Settings
 
 /**
- * The permissions GlassOS needs that only ADB can grant on Fire TV, how to check each, and the shell commands that
+ * The permissions Vitro TV needs that only ADB can grant on Fire TV, how to check each, and the shell commands that
  * grant it. Every feature checks its own permission and does without it (see the README).
  */
 object Grants {
@@ -81,7 +81,7 @@ object Grants {
         return Result(grants.associateWith { it.isGranted(ctx) }, log.toString())
     }
 
-    /** Makes GlassOS the default home app (Android TV, API 24+). Call off the UI thread. */
+    /** Makes Vitro TV the default home app (Android TV, API 24+). Call off the UI thread. */
     fun setHome(ctx: Context, shell: (String) -> String) {
         val cmd = "cmd package set-home-activity " + Platform.homeComponent(ctx).flattenToShortString()
         val out = try { shell(cmd) } catch (e: Throwable) { "error: ${e.message}" }

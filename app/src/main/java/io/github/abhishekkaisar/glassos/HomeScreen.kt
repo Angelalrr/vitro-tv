@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -65,6 +66,15 @@ class HomeScreen(val ctx: Context, private val host: HomeHost, seed: HomeScreen?
     private lateinit var gear: UserPill
     private lateinit var chevron: View
     private lateinit var hint: TextView
+    private lateinit var largeClock: LinearLayout
+    private lateinit var largeTime: TextView
+    private lateinit var largeDate: TextView
+    private lateinit var largeWeather: TextView
+    private lateinit var ambientOverlay: FrameLayout
+    private lateinit var ambientTime: TextView
+    private lateinit var ambientDate: TextView
+    private lateinit var ambientWeather: TextView
+    private lateinit var dimmer: View
     lateinit var settings: SettingsView
         private set
     lateinit var cc: ControlCenter
@@ -72,6 +82,10 @@ class HomeScreen(val ctx: Context, private val host: HomeHost, seed: HomeScreen?
     lateinit var setup: SetupView
         private set
     lateinit var appMenu: AppMenu
+        private set
+    lateinit var updates: UpdatesView
+        private set
+    lateinit var updatePrompt: UpdatePromptView
         private set
     private lateinit var movePill: GlassBox
 
@@ -100,6 +114,21 @@ class HomeScreen(val ctx: Context, private val host: HomeHost, seed: HomeScreen?
     var resumed = false
         set(v) { field = v; updateHeroRunning() }
     private var released = false
+    private var automaticUpdateCheckStarted = false
+    private var pendingAutomaticUpdate: Updater.Release? = null
+    private var ambientActive = false
+    private val ambientHandler = Handler(Looper.getMainLooper())
+    private val ambientTimer = Runnable {
+        if (resumed && !settings.isOpen && !cc.isOpen && !setup.isOpen && !updates.isOpen &&
+            !updatePrompt.isOpen && prefs.ambientTimeoutMinutes > 0) enterAmbientMode()
+    }
+    private val ambientTick = object : Runnable {
+        override fun run() {
+            if (!ambientActive) return
+            updateAmbientClock()
+            ambientHandler.postDelayed(this, 60_000L)
+        }
+    }
     private val refreshing = java.util.concurrent.atomic.AtomicBoolean(false)
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
@@ -118,12 +147,17 @@ class HomeScreen(val ctx: Context, private val host: HomeHost, seed: HomeScreen?
             if (cc.isOpen) invalidateDeep(cc.panel)
             if (setup.isOpen) invalidateDeep(setup.panel)
             if (appMenu.isOpen) invalidateDeep(appMenu.panel)
+            if (updates.isOpen) invalidateDeep(updates)
+            if (updatePrompt.isOpen) invalidateDeep(updatePrompt.panel)
             if (movePill.visibility == View.VISIBLE) movePill.invalidate()
         }
     }
 
     init {
-        GlassPainter.solid = prefs.reduceTransparency
+        if (prefs.heroMode == "posters" && prefs.effectiveTmdbKey.isBlank() &&
+            prefs.topShelf in setOf(HeroRepo.SRC_TMDB, HeroRepo.SRC_TMDB_DAY, HeroRepo.SRC_TMDB_WEEK)
+        ) prefs.topShelf = HeroRepo.SRC_APPLE
+        applyAppearance()
         Backdrop.addListener(backdropListener)
         Backdrop.addFrameListener(frameListener)
         buildUi()
@@ -133,6 +167,8 @@ class HomeScreen(val ctx: Context, private val host: HomeHost, seed: HomeScreen?
         HomeShare.avatar?.let { gear.avatar = it }
         val cached = HomeShare.apps
         if (cached != null) applyApps(cached) else loadApps()
+        Weather.cached(ctx)?.let(::updateWeather)
+        Weather.refresh(ctx) { updateWeather(it) }
     }
 
     fun release() {
@@ -145,6 +181,7 @@ class HomeScreen(val ctx: Context, private val host: HomeHost, seed: HomeScreen?
         if (::cc.isInitialized) cc.release()
         labelAnim?.cancel()
         main.removeCallbacksAndMessages(null)
+        ambientHandler.removeCallbacksAndMessages(null)
         worker.shutdownNow()
     }
 
@@ -163,10 +200,11 @@ class HomeScreen(val ctx: Context, private val host: HomeHost, seed: HomeScreen?
     private val shelfPad get() = sw * 38 / 1920
     private val shelfPadV get() = sh * 40 / 1080
     private val margin get() = shelfMargin + shelfPad
-    private val gap get() = sw * 52 / 1920
-    private val tileW get() = (sw - 2 * margin - 5 * gap) / COLS
+    private val dockScale get() = floatArrayOf(0.9f, 1f, 1.08f)[prefs.dockScale]
+    private val tileW get() = ((sw - 2 * margin - 5 * (sw * 52 / 1920)) / COLS * dockScale).toInt()
+    private val gap get() = ((sw - 2 * margin - COLS * tileW) / (COLS - 1)).coerceAtLeast(ctx.dpi(4f))
     private val tileH get() = tileW * 3 / 5
-    private val labelH get() = ctx.dpi(28f)
+    private val labelH get() = if (prefs.showAppNames) ctx.dpi(28f) else 0
     private val rowH get() = tileH + labelH + ctx.dpi(22f)
     /** About 30% of the first drawer row peeks in at the bottom edge, 22px below the shelf (labels hidden while peeking). */
     private val peek get() = tileH * 30 / 100
@@ -185,7 +223,8 @@ class HomeScreen(val ctx: Context, private val host: HomeHost, seed: HomeScreen?
             leftX = sw * 60f / 1920f
             topY = sh * 30f / 1080f
             onOpen = { openSlide(it) }
-            openLabel = { s -> s.pkg?.let { p -> HomeShare.apps?.firstOrNull { it.pkg == p }?.label }?.let { "Open in $it" } ?: "Not on your apps" }
+            onLongPress = { openTrailer(it) }
+            openLabel = { s -> s.pkg?.let { p -> HomeShare.apps?.firstOrNull { it.pkg == p }?.label }?.let { "Abrir en $it" } ?: "No está entre tus aplicaciones" }
             onFocusDown = { focusDock() }
         }
         root.addView(hero, FrameLayout.LayoutParams(-1, -1))
@@ -210,6 +249,78 @@ class HomeScreen(val ctx: Context, private val host: HomeHost, seed: HomeScreen?
             rightMargin = sw * 60 / 1920; topMargin = sh * 48 / 1080
         })
         hero.nextFocusUpId = gear.id
+        dimmer = View(ctx).apply {
+            isClickable = false
+            isFocusable = false
+            setBackgroundColor(0x00000000)
+        }
+        home.addView(dimmer, 0, FrameLayout.LayoutParams(-1, -1))
+        largeClock = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            isFocusable = false
+            visibility = View.GONE
+        }
+        largeTime = TextView(ctx).apply {
+            textSize = 74f
+            typeface = Fonts.medium
+            setTextColor(0xF5FFFFFF.toInt())
+            includeFontPadding = false
+            gravity = Gravity.CENTER
+            setShadowLayer(ctx.dp(12f), 0f, ctx.dp(2f), 0x99000000.toInt())
+        }
+        largeDate = TextView(ctx).apply {
+            textSize = 20f
+            typeface = Fonts.regular
+            setTextColor(0xD9FFFFFF.toInt())
+            gravity = Gravity.CENTER
+        }
+        largeWeather = TextView(ctx).apply {
+            textSize = 19f
+            typeface = Fonts.regular
+            setTextColor(0xE6FFFFFF.toInt())
+            gravity = Gravity.CENTER
+        }
+        largeClock.addView(largeTime)
+        largeClock.addView(largeDate, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ctx.dpi(6f) })
+        largeClock.addView(largeWeather, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ctx.dpi(8f) })
+        root.addView(largeClock, FrameLayout.LayoutParams(-1, sh * 52 / 100, Gravity.TOP))
+        ambientOverlay = FrameLayout(ctx).apply {
+            visibility = View.GONE
+            isFocusable = true
+            isFocusableInTouchMode = true
+            setBackgroundColor(0xB8141722.toInt())
+        }
+        val ambientContent = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            isFocusable = false
+        }
+        ambientTime = TextView(ctx).apply {
+            textSize = 86f
+            typeface = Fonts.medium
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            includeFontPadding = false
+        }
+        ambientDate = TextView(ctx).apply {
+            textSize = 22f
+            typeface = Fonts.regular
+            setTextColor(0xD9FFFFFF.toInt())
+            gravity = Gravity.CENTER
+        }
+        ambientWeather = TextView(ctx).apply {
+            textSize = 20f
+            typeface = Fonts.regular
+            setTextColor(0xE6FFFFFF.toInt())
+            gravity = Gravity.CENTER
+        }
+        ambientContent.addView(ambientTime)
+        ambientContent.addView(ambientDate, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ctx.dpi(8f) })
+        ambientContent.addView(ambientWeather, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ctx.dpi(12f) })
+        ambientOverlay.addView(ambientContent, FrameLayout.LayoutParams(-1, -1))
+        root.addView(ambientOverlay, FrameLayout.LayoutParams(-1, -1))
+        ambientOverlay.setOnClickListener { exitAmbientMode() }
         updateTime()
         if (HomeShare.avatar == null) loadAvatar()
 
@@ -237,7 +348,7 @@ class HomeScreen(val ctx: Context, private val host: HomeHost, seed: HomeScreen?
         })
 
         hint = TextView(ctx).apply {
-            text = "Edit top row: press OK to pick up an app, Left or Right to move it, Menu to remove it, Back when done"
+            text = "Editar el dock: pulsa OK para seleccionar una aplicación; izquierda o derecha para moverla; Menú para quitarla; Atrás para terminar"
             textSize = 15f
             typeface = Fonts.regular
             setTextColor(0xE6FFFFFF.toInt())
@@ -258,7 +369,7 @@ class HomeScreen(val ctx: Context, private val host: HomeHost, seed: HomeScreen?
             setPadding(ctx.dpi(18f), 0, ctx.dpi(18f), 0)
         }
         movePill.addView(TextView(ctx).apply {
-            text = "Arrows to move · OK to drop · Menu for options · Back to cancel"
+            text = "Flechas para mover · OK para soltar · Menú para opciones · Atrás para cancelar"
             textSize = 14f
             typeface = Fonts.regular
             setTextColor(0xF2FFFFFF.toInt())
@@ -277,6 +388,10 @@ class HomeScreen(val ctx: Context, private val host: HomeHost, seed: HomeScreen?
         root.addView(setup, FrameLayout.LayoutParams(-1, -1))
         appMenu = AppMenu(this)
         root.addView(appMenu, FrameLayout.LayoutParams(-1, -1))
+        updates = UpdatesView(this)
+        root.addView(updates, FrameLayout.LayoutParams(-1, -1))
+        updatePrompt = UpdatePromptView(this)
+        root.addView(updatePrompt, FrameLayout.LayoutParams(-1, -1))
 
         root.viewTreeObserver.addOnGlobalFocusChangeListener { old, new ->
             // Only a key moves focus audibly. A change no key caused (the app list reloaded, a window came back)
@@ -362,7 +477,7 @@ class HomeScreen(val ctx: Context, private val host: HomeHost, seed: HomeScreen?
         if (s.kind != Slide.TITLE) return
         val pkg = s.pkg
         if (pkg == null || HomeShare.apps?.any { it.pkg == pkg } == false) {
-            Toast.makeText(ctx, "None of your apps streams this title here", Toast.LENGTH_SHORT).show()
+            Toast.makeText(ctx, "Ninguna de tus aplicaciones reproduce este título.", Toast.LENGTH_SHORT).show()
             return
         }
         val url = s.url
@@ -375,6 +490,23 @@ class HomeScreen(val ctx: Context, private val host: HomeHost, seed: HomeScreen?
             }
         }
         launch(pkg, null)
+    }
+
+    private fun openTrailer(slide: Slide) {
+        if (slide.kind != Slide.TITLE || slide.title.isBlank()) return
+        val query = java.net.URLEncoder.encode("${slide.title} tráiler", "UTF-8")
+        val address = "https://www.youtube.com/results?search_query=$query"
+        val players = listOf("com.teamsmart.videomanager.tv", "com.google.android.youtube.tv", "com.google.android.youtube")
+        for (pkg in players) {
+            val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(address))
+                .setPackage(pkg)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (intent.resolveActivity(ctx.packageManager) != null) {
+                host.startApp(intent, pkg, null)
+                return
+            }
+        }
+        Toast.makeText(ctx, "Instala una aplicación de vídeo compatible para buscar tráileres.", Toast.LENGTH_SHORT).show()
     }
 
     /**
@@ -398,7 +530,7 @@ class HomeScreen(val ctx: Context, private val host: HomeHost, seed: HomeScreen?
         if (ri == null || (perm != null && ctx.checkCallingOrSelfPermission(perm) != PackageManager.PERMISSION_GRANTED)) {
             val grid = Platform.settingsIntent(ctx)
             if (grid.resolveActivity(ctx.packageManager) == null) {
-                Toast.makeText(ctx, "Not available on this TV", Toast.LENGTH_SHORT).show()
+                Toast.makeText(ctx, "Esta opción no está disponible en este televisor.", Toast.LENGTH_SHORT).show()
                 return
             }
             if (hint != null) Toast.makeText(ctx, hint, Toast.LENGTH_LONG).show()
@@ -411,8 +543,8 @@ class HomeScreen(val ctx: Context, private val host: HomeHost, seed: HomeScreen?
     }
 
     /**
-     * Settings pages open in their own task from the overlay, and on Android TV, where GlassOS may be the default
-     * home: a page left in the home task would come back on Home instead of GlassOS. On Fire TV they stay in
+     * Settings pages open in their own task from the overlay, and on Android TV, where Vitro TV may be the default
+     * home: a page left in the home task would come back on Home instead of Vitro TV. On Fire TV they stay in
      * Glass's task, so Back from them returns straight to Glass.
      */
     private fun ownTask() = ctx !is Activity || !Platform.isFireTv(ctx)
@@ -422,16 +554,20 @@ class HomeScreen(val ctx: Context, private val host: HomeHost, seed: HomeScreen?
     /** Settings > Reduce transparency: every glass surface turns solid, or back to glass, at once. */
     fun setReduceTransparency(on: Boolean) {
         prefs.reduceTransparency = on
-        GlassPainter.solid = on
+        applyAppearance()
         // Every home screen (this one and the other window's) redraws its glass.
-        Backdrop.changed()
+    }
+
+    fun setDimmer(level: Int) {
+        prefs.nightDimmer = level
+        applyAppearance()
     }
 
     fun setReplaceHome(on: Boolean) {
         prefs.replaceHome = on
         HomeWatcher.sync(ctx)
         if (on && !HomeWatcher.hasAccess(ctx)) {
-            Toast.makeText(ctx, "Needs usage access: adb shell appops set ${ctx.packageName} GET_USAGE_STATS allow", Toast.LENGTH_LONG).show()
+            Toast.makeText(ctx, "Se necesita el permiso Acceso de uso para reemplazar la pantalla de inicio.", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -460,7 +596,9 @@ class HomeScreen(val ctx: Context, private val host: HomeHost, seed: HomeScreen?
     }
 
     /** Top Shelf titles (live or cached); without any, the fallback: a scene, the user's photos or an image, then the desert. */
-    private fun slidesFor(id: String): List<Slide> = HeroRepo.cachedTitles(ctx, prefs.topShelf).ifEmpty { fallbackSlides(id) }
+    private fun slidesFor(id: String): List<Slide> =
+        if (prefs.heroMode == "posters") HeroRepo.cachedTitles(ctx, prefs.topShelf).ifEmpty { fallbackSlides(id) }
+        else fallbackSlides(id)
 
     private fun fallbackSlides(id: String): List<Slide> = when {
         HeroRepo.isHero(id) -> HeroRepo.photoSlides(ctx, storageGranted())
@@ -487,6 +625,7 @@ class HomeScreen(val ctx: Context, private val host: HomeHost, seed: HomeScreen?
     /** The window went to the back (an app, the screensaver, Settings): a move in progress is put back. */
     fun onPaused() {
         resumed = false
+        ambientHandler.removeCallbacks(ambientTimer)
         if (::appMenu.isInitialized) leaveMove()
     }
 
@@ -494,6 +633,9 @@ class HomeScreen(val ctx: Context, private val host: HomeHost, seed: HomeScreen?
         resumed = true
         if (::setup.isInitialized) setup.onReturned()
         updateTime()
+        Weather.refresh(ctx) { updateWeather(it) }
+        resetAmbientTimer()
+        showPendingAutomaticUpdate()
         if (!worker.isShutdown) worker.execute { refreshTitles(prefs.scene, wallToken) }
     }
 
@@ -503,6 +645,100 @@ class HomeScreen(val ctx: Context, private val host: HomeHost, seed: HomeScreen?
         gear.time = android.text.format.DateFormat.format(fmt, System.currentTimeMillis()).toString().uppercase()
         // With the clock: when Glass comes to the front (after the VPN app, say) and every minute.
         gear.vpn = Net.vpnActive(ctx)
+        val now = System.currentTimeMillis()
+        val time = android.text.format.DateFormat.format(fmt, now).toString().uppercase()
+        val date = java.text.SimpleDateFormat("EEEE, d 'de' MMMM", java.util.Locale("es", "ES"))
+            .format(java.util.Date(now)).replaceFirstChar { it.uppercase(java.util.Locale("es", "ES")) }
+        largeTime.text = time
+        largeDate.text = date
+        largeWeather.text = weatherLine()
+        updateAmbientClock()
+        largeClock.visibility = if (prefs.largeClock || prefs.heroMode == "clock") View.VISIBLE else View.GONE
+        val dimAlpha = intArrayOf(0, 0x18, 0x38, 0x62)[prefs.nightDimmer]
+        dimmer.setBackgroundColor(Color.argb(dimAlpha, 255, 142, 72))
+    }
+
+    fun updateWeather(weather: WeatherNow?) {
+        if (!::gear.isInitialized) return
+        val current = weather ?: Weather.cached(ctx)
+        gear.weather = current?.compact ?: ""
+        largeWeather.text = weatherLine()
+        if (ambientActive) ambientWeather.text = weatherLine()
+    }
+
+    private fun weatherLine(): String {
+        val current = Weather.cached(ctx) ?: return ""
+        return "${current.icon}  ${current.temperature}°  ${current.description}" +
+            prefs.weatherCity.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
+    }
+
+    private fun updateAmbientClock() {
+        if (!::ambientTime.isInitialized) return
+        val now = System.currentTimeMillis()
+        val fmt = if (android.text.format.DateFormat.is24HourFormat(ctx)) "H:mm" else "h:mm a"
+        ambientTime.text = android.text.format.DateFormat.format(fmt, now).toString().uppercase()
+        ambientDate.text = java.text.SimpleDateFormat("EEEE, d 'de' MMMM", java.util.Locale("es", "ES"))
+            .format(java.util.Date(now)).replaceFirstChar { it.uppercase(java.util.Locale("es", "ES")) }
+        ambientWeather.text = weatherLine()
+        val shift = ((now / 60_000L) % 3).toInt() - 1
+        ambientOverlay.getChildAt(0)?.translationX = ctx.dpi(shift * 5f).toFloat()
+        ambientOverlay.getChildAt(0)?.translationY = ctx.dpi(-shift * 4f).toFloat()
+    }
+
+    fun enterAmbientMode() {
+        if (ambientActive || !resumed || !::ambientOverlay.isInitialized) return
+        ambientActive = true
+        home.visibility = View.INVISIBLE
+        ambientOverlay.visibility = View.VISIBLE
+        ambientOverlay.requestFocus()
+        updateAmbientClock()
+        ambientHandler.removeCallbacks(ambientTick)
+        ambientHandler.postDelayed(ambientTick, 60_000L)
+        updateHeroRunning()
+    }
+
+    fun exitAmbientMode() {
+        if (!ambientActive) return
+        ambientActive = false
+        ambientOverlay.visibility = View.GONE
+        home.visibility = View.VISIBLE
+        ambientHandler.removeCallbacks(ambientTick)
+        focusDock()
+        resetAmbientTimer()
+        updateHeroRunning()
+    }
+
+    fun resetAmbientTimer() {
+        ambientHandler.removeCallbacks(ambientTimer)
+        val minutes = prefs.ambientTimeoutMinutes
+        if (minutes > 0 && resumed && !ambientActive) {
+            ambientHandler.postDelayed(ambientTimer, minutes * 60_000L)
+        }
+    }
+
+    fun applyAppearance() {
+        GlassPainter.style = prefs.glassStyle
+        GlassPainter.solid = prefs.reduceTransparency || prefs.glassStyle == 2
+        if (::largeClock.isInitialized) {
+            largeClock.visibility = if (prefs.largeClock || prefs.heroMode == "clock") View.VISIBLE else View.GONE
+        }
+        if (::dimmer.isInitialized) updateTime()
+        Backdrop.changed()
+    }
+
+    fun rebuildAppearance() {
+        if (::content.isInitialized) rebuildGrid()
+    }
+
+    fun setHeroMode(mode: String) {
+        prefs.heroMode = mode
+        when (mode) {
+            "posters" -> setTopShelf(if (prefs.effectiveTmdbKey.isNotBlank()) HeroRepo.SRC_TMDB else HeroRepo.SRC_APPLE)
+            "scenes" -> { prefs.topShelf = HeroRepo.SRC_SCENES; setWallpaper(prefs.scene, save = false) }
+            "clock" -> { prefs.topShelf = HeroRepo.SRC_SCENES; setWallpaper(prefs.scene, save = false) }
+            "photos" -> { prefs.topShelf = HeroRepo.SRC_SCENES; setWallpaper(HeroRepo.PHOTOS) }
+        }
+        applyAppearance()
     }
 
     private fun storageGranted() = Build.VERSION.SDK_INT < 23 ||
@@ -740,7 +976,7 @@ class HomeScreen(val ctx: Context, private val host: HomeHost, seed: HomeScreen?
         val pm = ctx.packageManager
         val i = pm.getLeanbackLaunchIntentForPackage(pkg) ?: pm.getLaunchIntentForPackage(pkg)
         if (i == null) {
-            Toast.makeText(ctx, "Cannot open this app", Toast.LENGTH_SHORT).show()
+            Toast.makeText(ctx, "No se puede abrir esta aplicación.", Toast.LENGTH_SHORT).show()
             return
         }
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -753,27 +989,27 @@ class HomeScreen(val ctx: Context, private val host: HomeHost, seed: HomeScreen?
             val opts = from?.let { ActivityOptions.makeScaleUpAnimation(it, 0, 0, it.width, it.height).toBundle() }
             ctx.startActivity(i, opts)
         } catch (e: Exception) {
-            Toast.makeText(ctx, "Cannot open this app", Toast.LENGTH_SHORT).show()
+            Toast.makeText(ctx, "No se puede abrir esta aplicación.", Toast.LENGTH_SHORT).show()
         }
     }
 
     fun toggleDock(pkg: String) {
         if (pkg in dockPkgs) {
             if (dockPkgs.size <= 1) {
-                Toast.makeText(ctx, "The top row needs at least one app", Toast.LENGTH_SHORT).show()
+                Toast.makeText(ctx, "El dock debe tener al menos una aplicación.", Toast.LENGTH_SHORT).show()
                 return
             }
             dockPkgs.remove(pkg)
             returnToDrawer(pkg)
-            Toast.makeText(ctx, "Removed from the top row", Toast.LENGTH_SHORT).show()
+            Toast.makeText(ctx, "Se quitó del dock.", Toast.LENGTH_SHORT).show()
         } else {
             if (dockPkgs.size >= COLS) {
-                Toast.makeText(ctx, "The top row holds $COLS apps. Remove one first.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(ctx, "El dock admite $COLS aplicaciones. Quita una antes.", Toast.LENGTH_SHORT).show()
                 return
             }
             dockPkgs.add(pkg)
             if (drawerPkgs.remove(pkg) && prefs.order != null) saveOrder()
-            Toast.makeText(ctx, "Added to the top row", Toast.LENGTH_SHORT).show()
+            Toast.makeText(ctx, "Se añadió al dock.", Toast.LENGTH_SHORT).show()
         }
         saveDock()
         rebuildGrid(pkg)
@@ -786,7 +1022,7 @@ class HomeScreen(val ctx: Context, private val host: HomeHost, seed: HomeScreen?
     /** Leaves [pkg] out of the drawer and the top row (Settings > Hidden apps shows it again). */
     fun hideApp(pkg: String) {
         if (pkg in dockPkgs && dockPkgs.size <= 1) {
-            Toast.makeText(ctx, "The top row needs at least one app", Toast.LENGTH_SHORT).show()
+            Toast.makeText(ctx, "El dock debe tener al menos una aplicación.", Toast.LENGTH_SHORT).show()
             return
         }
         val flat = dockPkgs + drawerPkgs
@@ -796,7 +1032,7 @@ class HomeScreen(val ctx: Context, private val host: HomeHost, seed: HomeScreen?
         if (dockPkgs.remove(pkg)) saveDock()
         drawerPkgs.remove(pkg)
         rebuildGrid(next)
-        Toast.makeText(ctx, "Hidden. Settings > Hidden apps shows it again.", Toast.LENGTH_LONG).show()
+        Toast.makeText(ctx, "Aplicación oculta. Puedes volver a mostrarla en Ajustes > Aplicaciones ocultas.", Toast.LENGTH_LONG).show()
         syncOther()
     }
 
@@ -890,7 +1126,7 @@ class HomeScreen(val ctx: Context, private val host: HomeHost, seed: HomeScreen?
             KeyEvent.KEYCODE_DPAD_RIGHT -> shift(if (inDock) d else w, i + 1)
             KeyEvent.KEYCODE_DPAD_DOWN -> when {
                 inDock && d.size > 1 -> { d.removeAt(i); w.add(minOf(i, w.size), pkg); true }
-                inDock -> { Toast.makeText(ctx, "The top row needs at least one app", Toast.LENGTH_SHORT).show(); false }
+                inDock -> { Toast.makeText(ctx, "El dock debe tener al menos una aplicación.", Toast.LENGTH_SHORT).show(); false }
                 i / COLS < (w.size - 1) / COLS -> shift(w, minOf(i + COLS, w.size - 1))
                 else -> false
             }
@@ -936,8 +1172,8 @@ class HomeScreen(val ctx: Context, private val host: HomeHost, seed: HomeScreen?
         blockHome(true)
         movePill.visibility = View.INVISIBLE
         appMenu.open(app.label, listOf(
-            (if (onShelf) "Remove from top row" else "Add to top row") to { dropMove(); toggleDock(pkg) },
-            "Hide app" to { dropMove(); hideApp(pkg) }
+            (if (onShelf) "Quitar del dock" else "Añadir al dock") to { dropMove(); toggleDock(pkg) },
+            "Ocultar aplicación" to { dropMove(); hideApp(pkg) }
         )) {
             blockHome(false)
             if (movingPkg != null) {
@@ -1006,6 +1242,7 @@ class HomeScreen(val ctx: Context, private val host: HomeHost, seed: HomeScreen?
         blockHome(false)
         focusDock()
         updateHeroRunning()
+        checkForAutomaticUpdate()
     }
 
     fun openControlCenter() {
@@ -1024,9 +1261,46 @@ class HomeScreen(val ctx: Context, private val host: HomeHost, seed: HomeScreen?
             if (returnTo != null && returnTo.isAttachedToWindow && returnTo.parent != null) returnTo.requestFocus() else focusDock()
         }
         updateHeroRunning()
+        resetAmbientTimer()
     }
 
     fun onSettingsClosed() {
+        blockHome(false)
+        if (!editMode) gear.requestFocus()
+        updateHeroRunning()
+        resetAmbientTimer()
+    }
+
+    fun openUpdates() {
+        if (settings.isOpen) settings.close(instant = true)
+        if (cc.isOpen) cc.close(instant = true)
+        leaveMove()
+        blockHome(true)
+        updates.open()
+        updateHeroRunning()
+    }
+
+    fun checkForAutomaticUpdate() {
+        if (automaticUpdateCheckStarted || !prefs.setupDone) return
+        val sincePostponed = System.currentTimeMillis() - prefs.updatePostponedAt
+        if (prefs.updatePostponedAt > 0L && sincePostponed < 24L * 60 * 60 * 1000) return
+        automaticUpdateCheckStarted = true
+        Updater.check(onResult = { release ->
+            pendingAutomaticUpdate = release
+            showPendingAutomaticUpdate()
+        }, onError = {})
+    }
+
+    private fun showPendingAutomaticUpdate() {
+        val release = pendingAutomaticUpdate ?: return
+        if (!resumed || settings.isOpen || cc.isOpen || setup.isOpen || updates.isOpen || updatePrompt.isOpen) return
+        pendingAutomaticUpdate = null
+        blockHome(true)
+        updatePrompt.open(release)
+        updateHeroRunning()
+    }
+
+    fun onUpdatePromptClosed() {
         blockHome(false)
         if (!editMode) gear.requestFocus()
         updateHeroRunning()
@@ -1141,6 +1415,11 @@ class HomeScreen(val ctx: Context, private val host: HomeHost, seed: HomeScreen?
     fun onKey(e: KeyEvent): Boolean {
         val code = e.keyCode
         val down = e.action == KeyEvent.ACTION_DOWN
+        if (ambientActive) {
+            if (down) exitAmbientMode()
+            return true
+        }
+        if (down) resetAmbientTimer()
         if (setup.isOpen) return false
         if (code == KeyEvent.KEYCODE_MENU) {
             if (down && e.repeatCount == 0) onMenu()
@@ -1152,7 +1431,7 @@ class HomeScreen(val ctx: Context, private val host: HomeHost, seed: HomeScreen?
             if (e.repeatCount > 0) return true
             eatOkUp = false
         }
-        if (settings.isOpen || cc.isOpen || appMenu.isOpen) return false
+        if (settings.isOpen || cc.isOpen || appMenu.isOpen || updates.isOpen || updatePrompt.isOpen) return false
         val focusTile = focused() as? TileView
         if (movingPkg != null) {
             // The hold that started the move keeps repeating until OK is let go: only a new press drops.
@@ -1210,6 +1489,7 @@ class HomeScreen(val ctx: Context, private val host: HomeHost, seed: HomeScreen?
     private fun onMenu() {
         when {
             cc.isOpen -> cc.close()
+            updatePrompt.isOpen || updates.isOpen -> Unit
             settings.isOpen -> settings.close()
             appMenu.isOpen -> appMenu.close()
             movingPkg != null -> openAppMenu()
@@ -1222,6 +1502,8 @@ class HomeScreen(val ctx: Context, private val host: HomeHost, seed: HomeScreen?
         when {
             setup.isOpen -> setup.back()
             cc.isOpen -> cc.back()
+            updatePrompt.isOpen -> updatePrompt.closeForBack()
+            updates.isOpen -> updates.close()
             settings.isOpen -> settings.close()
             appMenu.isOpen -> appMenu.close()
             movingPkg != null -> cancelMove()
@@ -1238,6 +1520,8 @@ class HomeScreen(val ctx: Context, private val host: HomeHost, seed: HomeScreen?
             if (focused() == null) focusDock()
             return
         }
+        if (updatePrompt.isOpen) updatePrompt.closeForBack()
+        if (updates.isOpen) updates.close()
         if (cc.isOpen) cc.close(instant = true)
         if (settings.isOpen) settings.close()
         leaveMove()

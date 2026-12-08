@@ -18,7 +18,7 @@ import java.security.spec.PKCS8EncodedKeySpec
 import javax.crypto.Cipher
 
 /**
- * A minimal ADB client for the TV's own ADB daemon over the network (127.0.0.1:5555), so GlassOS can grant itself
+ * A minimal ADB client for the TV's own ADB daemon over the network (127.0.0.1:5555), so Vitro TV can grant itself
  * the permissions only ADB can grant. It speaks the ADB wire protocol directly (CNXN, AUTH, OPEN, WRTE, OKAY,
  * CLSE) and signs with its own 2048-bit RSA key, kept in private storage. The first connection makes the TV ask
  * "Allow USB debugging?"; with "Always allow" ticked, later connections need no prompt.
@@ -128,7 +128,7 @@ class AdbClient private constructor(private val socket: Socket) : AutoCloseable 
             val c = AdbClient(s)
             var stage = "before auth"
             try {
-                c.send(CNXN, VERSION, MAX_DATA, "host::GlassOS\u0000".toByteArray())
+                c.send(CNXN, VERSION, MAX_DATA, "host::VitroTV\u0000".toByteArray())
                 var sentSignature = false
                 while (true) {
                     val m = c.read()
@@ -212,7 +212,7 @@ class AdbClient private constructor(private val socket: Socket) : AutoCloseable 
             putWords(b, n, words)
             putWords(b, rr, words)
             b.putInt(key.publicExponent.toInt())
-            val text = android.util.Base64.encodeToString(b.array(), android.util.Base64.NO_WRAP) + " GlassOS@tv\u0000"
+            val text = android.util.Base64.encodeToString(b.array(), android.util.Base64.NO_WRAP) + " VitroTV@tv\u0000"
             return text.toByteArray()
         }
 

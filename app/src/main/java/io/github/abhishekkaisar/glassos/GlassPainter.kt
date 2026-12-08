@@ -23,6 +23,7 @@ class GlassPainter {
          * of the blurred art behind it, under the same tint and rim. Easier to read, and one textured pass less.
          */
         @JvmStatic var solid = false
+        @JvmStatic var style = 0
         /** The base without art: the solid panels, and glass before the first slide has loaded. */
         const val SOLID_BASE = 0xFF141A30.toInt()
     }
@@ -89,7 +90,7 @@ class GlassPainter {
     }
 
     private fun drawStatic(c: Canvas, r: RectF, radius: Float) {
-        val sk = "${r.left},${r.top},${r.width()},${r.height()},$radius,$dark,$tint,$tintColor,$grain,$sheen,$highlight,$border,$stroke"
+        val sk = "${r.left},${r.top},${r.width()},${r.height()},$radius,$dark,$tint,$tintColor,$grain,$sheen,$highlight,$border,$stroke,$style"
         if (sk != staticKey || staticBmp == null) {
             staticKey = sk
             // Not recycled: the last recorded frame may still draw the old one.
@@ -106,8 +107,9 @@ class GlassPainter {
     }
 
     private fun drawOverlay(c: Canvas, r: RectF, radius: Float) {
-        if (dark > 0f) {
-            fill.color = Color.argb((dark * 255).toInt(), 4, 8, 20)
+        val effectiveDark = (dark + if (style == 1) 0.18f else 0f).coerceAtMost(0.85f)
+        if (effectiveDark > 0f) {
+            fill.color = Color.argb((effectiveDark * 255).toInt(), 4, 8, 20)
             c.drawRoundRect(r, radius, radius, fill)
         }
         if (tint > 0f) {

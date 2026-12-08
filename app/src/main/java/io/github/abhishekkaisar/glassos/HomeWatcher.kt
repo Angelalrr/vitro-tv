@@ -18,8 +18,8 @@ import android.os.SystemClock
 
 /**
  * Brings Glass back when the TV's own home screen comes to the front: Amazon's on Fire TV, or the stock Google TV /
- * Android TV home on builds where GlassOS is not the default home app. Not run at all when GlassOS is the default
- * home (Home then opens GlassOS directly).
+ * Android TV home on builds where Vitro TV is not the default home app. Not run at all when Vitro TV is the default
+ * home (Home then opens Vitro TV directly).
  *
  * On Fire TV: when Amazon's home screen comes to the front (Back out of an app that starts the
  * Amazon home itself, or the Home button). Polls usage events every 120 ms with the screen on, reading only
@@ -183,7 +183,7 @@ class HomeWatcher : Service() {
             @Suppress("DEPRECATION")
             Notification.Builder(this).setPriority(Notification.PRIORITY_MIN).setSound(null)
         }
-        return b.setSmallIcon(R.mipmap.ic_launcher).setContentTitle("GlassOS").setOngoing(true).build()
+        return b.setSmallIcon(R.mipmap.ic_launcher).setContentTitle("Vitro TV").setOngoing(true).build()
     }
 
     companion object {
@@ -218,7 +218,7 @@ class HomeWatcher : Service() {
             sp.getMethod("get", String::class.java, String::class.java).invoke(null, "init.svc.bootanim", "") == "running"
         } catch (e: Throwable) { false }
 
-        /** On, allowed, and needed: not when GlassOS is the default home app. */
+        /** On, allowed, and needed: not when Vitro TV is the default home app. */
         fun wanted(ctx: Context): Boolean = Prefs(ctx).replaceHome && hasAccess(ctx) && !Platform.isDefaultHome(ctx)
 
         fun hasAccess(ctx: Context): Boolean = try {
